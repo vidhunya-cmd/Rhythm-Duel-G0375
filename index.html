@@ -7,18 +7,77 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="bg-orb bg-orb-left" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-right" aria-hidden="true"></div>
+
   <main class="app-container">
     <header class="game-header">
+      <div class="title-eyebrow" aria-hidden="true">
+        <span class="eq-bars">
+          <span></span><span></span><span></span><span></span>
+        </span>
+        <span>ARCADE RHYTHM ARENA</span>
+        <span class="eq-bars">
+          <span></span><span></span><span></span><span></span>
+        </span>
+      </div>
       <h1 class="game-title">RHYTHM DUEL</h1>
-      <p class="game-subtitle">2D HTML5 Canvas Rhythm Arena</p>
+      <p class="game-subtitle">MATCH THE BEAT. COUNTER THE ATTACK.</p>
     </header>
 
-    <section class="game-area" aria-label="Game Stage">
+    <section class="hud-panel" aria-label="Match Information">
+      <div class="telemetry-bar">
+        <div class="stat-card">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-value" id="scoreDisplay">0000</span>
+        </div>
+
+        <div class="level-badge" id="levelDisplay">LEVEL 1</div>
+
+        <div class="stat-card">
+          <span class="stat-label">TIME</span>
+          <span class="stat-value" id="timerDisplay">00:00</span>
+        </div>
+      </div>
+
+      <div class="duel-matchup">
+        <article class="fighter-card fighter-player" aria-label="Player">
+          <div class="fighter-meta">
+            <span class="fighter-role">PLAYER</span>
+            <h2 class="fighter-name">STRIKER</h2>
+          </div>
+          <div class="meter-track" aria-hidden="true">
+            <div class="meter-fill meter-fill-player"></div>
+          </div>
+        </article>
+
+        <div class="vs-indicator" aria-label="Versus">
+          <span class="vs-text">VS</span>
+        </div>
+
+        <article class="fighter-card fighter-opponent" aria-label="Opponent">
+          <div class="fighter-meta">
+            <span class="fighter-role">OPPONENT</span>
+            <h2 class="fighter-name">PHANTOM</h2>
+          </div>
+          <div class="meter-track" aria-hidden="true">
+            <div class="meter-fill meter-fill-opponent"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="game-area" aria-label="Game Arena">
       <div class="canvas-frame">
         <canvas id="gameCanvas" width="1000" height="600">
           Your browser does not support the HTML5 Canvas element.
         </canvas>
       </div>
+    </section>
+
+    <section class="controls-bar" aria-label="Game Controls">
+      <button type="button" id="startBtn" class="btn btn-start">START GAME</button>
+      <button type="button" id="restartBtn" class="btn btn-restart" disabled>RESTART</button>
     </section>
   </main>
 

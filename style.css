@@ -7,13 +7,19 @@
 }
 
 :root {
-  --bg-deep: #060812;
-  --bg-surface: #0d1224;
+  --bg-deep: #050711;
+  --bg-surface: #0b1022;
+  --bg-panel: rgba(13, 19, 40, 0.78);
   --accent-cyan: #22d3ee;
+  --accent-cyan-glow: rgba(34, 211, 238, 0.35);
   --accent-magenta: #ec4899;
+  --accent-magenta-glow: rgba(236, 72, 153, 0.35);
+  --accent-violet: #a855f7;
   --text-primary: #f8fafc;
   --text-muted: #94a3b8;
-  --border-subtle: rgba(148, 163, 184, 0.22);
+  --border-subtle: rgba(148, 163, 184, 0.2);
+  --font-display: "Bahnschrift", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
@@ -22,51 +28,301 @@ body {
 }
 
 body {
-  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  position: relative;
+  overflow-x: hidden;
+  font-family: var(--font-display);
   color: var(--text-primary);
   background:
-    radial-gradient(circle at 18% 15%, rgba(34, 211, 238, 0.14), transparent 42%),
-    radial-gradient(circle at 82% 85%, rgba(236, 72, 153, 0.14), transparent 42%),
-    linear-gradient(160deg, var(--bg-deep) 0%, #090d1c 55%, #05070f 100%);
+    radial-gradient(circle at 50% 0%, rgba(168, 85, 247, 0.14), transparent 48%),
+    linear-gradient(165deg, var(--bg-deep) 0%, #090e1f 52%, #04060d 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: clamp(0.85rem, 2.5vw, 1.75rem);
+}
+
+/* Decorative ambient neon orbs */
+.bg-orb {
+  position: fixed;
+  width: clamp(220px, 34vw, 440px);
+  height: clamp(220px, 34vw, 440px);
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.24;
+  pointer-events: none;
+  z-index: 0;
+  animation: orbPulse 7s ease-in-out infinite alternate;
+}
+
+.bg-orb-left {
+  top: -8%;
+  left: -8%;
+  background: var(--accent-cyan);
+}
+
+.bg-orb-right {
+  bottom: -10%;
+  right: -8%;
+  background: var(--accent-magenta);
+  animation-delay: -3.5s;
 }
 
 .app-container {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: 1040px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(0.9rem, 2vw, 1.5rem);
+  gap: clamp(0.75rem, 1.8vw, 1.15rem);
 }
 
+/* Header */
 .game-header {
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.title-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  color: var(--accent-cyan);
+  opacity: 0.9;
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.eq-bars span {
+  width: 2.5px;
+  border-radius: 2px;
+  background: linear-gradient(to top, var(--accent-cyan), var(--accent-magenta));
+  animation: eqBounce 1.2s ease-in-out infinite;
+}
+
+.eq-bars span:nth-child(1) {
+  height: 5px;
+  animation-delay: 0s;
+}
+
+.eq-bars span:nth-child(2) {
+  height: 11px;
+  animation-delay: 0.2s;
+}
+
+.eq-bars span:nth-child(3) {
+  height: 7px;
+  animation-delay: 0.4s;
+}
+
+.eq-bars span:nth-child(4) {
+  height: 10px;
+  animation-delay: 0.15s;
 }
 
 .game-title {
-  font-size: clamp(1.75rem, 4.5vw, 3rem);
+  font-size: clamp(2rem, 5vw, 3.25rem);
   font-weight: 800;
+  line-height: 1.05;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  background: linear-gradient(90deg, var(--accent-cyan), #e2e8f0 50%, var(--accent-magenta));
+  background: linear-gradient(90deg, var(--accent-cyan) 0%, #f8fafc 48%, var(--accent-magenta) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-shadow: 0 0 24px rgba(34, 211, 238, 0.18);
+  filter: drop-shadow(0 0 20px rgba(34, 211, 238, 0.24));
 }
 
 .game-subtitle {
-  margin-top: 0.35rem;
-  font-size: clamp(0.75rem, 1.6vw, 0.95rem);
-  letter-spacing: 0.14em;
+  font-size: clamp(0.75rem, 1.5vw, 0.95rem);
+  font-weight: 600;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
+/* HUD Panel */
+.hud-panel {
+  width: 100%;
+  max-width: 1000px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.telemetry-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.stat-card {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(8px);
+}
+
+.stat-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+.stat-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.level-badge {
+  padding: 0.48rem 1.2rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #f8fafc;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.2), rgba(168, 85, 247, 0.24));
+  border: 1px solid rgba(168, 85, 247, 0.55);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.22);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Player vs Opponent Row */
+.duel-matchup {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: clamp(0.5rem, 1.8vw, 1.1rem);
+}
+
+.fighter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 1rem;
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(8px);
+}
+
+.fighter-player {
+  border-color: rgba(34, 211, 238, 0.35);
+  box-shadow: inset 3px 0 0 var(--accent-cyan), 0 0 22px rgba(34, 211, 238, 0.08);
+}
+
+.fighter-opponent {
+  text-align: right;
+  border-color: rgba(236, 72, 153, 0.35);
+  box-shadow: inset -3px 0 0 var(--accent-magenta), 0 0 22px rgba(236, 72, 153, 0.08);
+}
+
+.fighter-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.fighter-opponent .fighter-meta {
+  flex-direction: row-reverse;
+}
+
+.fighter-role {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.fighter-player .fighter-role {
+  color: var(--accent-cyan);
+}
+
+.fighter-opponent .fighter-role {
+  color: var(--accent-magenta);
+}
+
+.fighter-name {
+  font-size: clamp(0.95rem, 1.9vw, 1.15rem);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.meter-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+.meter-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+}
+
+.meter-fill-player {
+  background: linear-gradient(90deg, #0891b2, var(--accent-cyan));
+  box-shadow: 0 0 12px var(--accent-cyan-glow);
+}
+
+.meter-fill-opponent {
+  background: linear-gradient(90deg, var(--accent-magenta), #be185d);
+  box-shadow: 0 0 12px var(--accent-magenta-glow);
+}
+
+/* Central VS Indicator */
+.vs-indicator {
+  width: clamp(46px, 6vw, 58px);
+  height: clamp(46px, 6vw, 58px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, rgba(24, 32, 64, 0.98) 0%, #090d1e 100%);
+  border: 2px solid rgba(226, 232, 240, 0.35);
+  box-shadow:
+    0 0 18px rgba(34, 211, 238, 0.25),
+    0 0 18px rgba(236, 72, 153, 0.25);
+  animation: vsPulse 2.6s ease-in-out infinite;
+}
+
+.vs-text {
+  font-size: clamp(0.95rem, 2vw, 1.2rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  background: linear-gradient(135deg, var(--accent-cyan), #ffffff 50%, var(--accent-magenta));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Centered Game Arena */
 .game-area {
   width: 100%;
   display: flex;
@@ -80,13 +336,15 @@ body {
   border-radius: 14px;
   background: linear-gradient(
     135deg,
-    rgba(34, 211, 238, 0.45),
-    rgba(148, 163, 184, 0.15) 50%,
-    rgba(236, 72, 153, 0.45)
+    rgba(34, 211, 238, 0.65),
+    rgba(168, 85, 247, 0.35) 50%,
+    rgba(236, 72, 153, 0.65)
   );
   box-shadow:
-    0 20px 50px rgba(0, 0, 0, 0.65),
-    0 0 36px rgba(34, 211, 238, 0.08);
+    0 20px 50px rgba(0, 0, 0, 0.7),
+    0 0 34px rgba(34, 211, 238, 0.12),
+    0 0 34px rgba(236, 72, 153, 0.1);
+  animation: frameGlow 5s ease-in-out infinite alternate;
 }
 
 #gameCanvas {
@@ -98,9 +356,182 @@ body {
   background-color: var(--bg-surface);
 }
 
-@media (max-width: 600px) {
+/* Controls */
+.controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem;
+  width: 100%;
+}
+
+.btn {
+  min-width: 168px;
+  padding: 0.78rem 1.75rem;
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-start {
+  color: #031018;
+  border: 1px solid rgba(34, 211, 238, 0.8);
+  background: linear-gradient(135deg, #22d3ee 0%, #38bdf8 55%, #818cf8 100%);
+  box-shadow:
+    0 0 22px rgba(34, 211, 238, 0.32),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.btn-start:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 28px rgba(34, 211, 238, 0.5),
+    0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.btn-start:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-restart {
+  color: var(--text-primary);
+  border: 1px solid rgba(236, 72, 153, 0.45);
+  background: rgba(15, 23, 42, 0.85);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.38);
+}
+
+.btn-restart:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--accent-magenta);
+  box-shadow: 0 0 20px rgba(236, 72, 153, 0.28);
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 3px;
+}
+
+/* Decorative CSS Animations */
+@keyframes orbPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.2;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0.3;
+  }
+}
+
+@keyframes eqBounce {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes vsPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 14px rgba(34, 211, 238, 0.25),
+      0 0 14px rgba(236, 72, 153, 0.25);
+  }
+  50% {
+    box-shadow:
+      0 0 24px rgba(34, 211, 238, 0.45),
+      0 0 24px rgba(236, 72, 153, 0.45);
+  }
+}
+
+@keyframes frameGlow {
+  0% {
+    box-shadow:
+      0 20px 50px rgba(0, 0, 0, 0.7),
+      0 0 26px rgba(34, 211, 238, 0.14),
+      0 0 26px rgba(236, 72, 153, 0.1);
+  }
+  100% {
+    box-shadow:
+      0 20px 50px rgba(0, 0, 0, 0.7),
+      0 0 36px rgba(34, 211, 238, 0.22),
+      0 0 36px rgba(236, 72, 153, 0.2);
+  }
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 680px) {
+  .telemetry-bar {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+
+  .level-badge {
+    grid-column: 1 / -1;
+    order: -1;
+    justify-self: center;
+    padding: 0.36rem 1rem;
+    font-size: 0.76rem;
+  }
+
+  .stat-card {
+    padding: 0.45rem 0.75rem;
+  }
+
+  .fighter-card {
+    padding: 0.55rem 0.7rem;
+  }
+
+  .fighter-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+  }
+
+  .fighter-opponent .fighter-meta {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .controls-bar {
+    gap: 0.65rem;
+  }
+
+  .btn {
+    flex: 1 1 140px;
+    min-width: 0;
+    padding: 0.72rem 1rem;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-width: 440px) {
   .game-title {
     letter-spacing: 0.12em;
+  }
+
+  .game-subtitle {
+    letter-spacing: 0.12em;
+  }
+
+  .title-eyebrow {
+    letter-spacing: 0.16em;
+    font-size: 0.64rem;
   }
 
   .canvas-frame {
@@ -109,5 +540,18 @@ body {
 
   #gameCanvas {
     border-radius: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-orb,
+  .eq-bars span,
+  .vs-indicator,
+  .canvas-frame {
+    animation: none;
+  }
+
+  .btn {
+    transition: none;
   }
 }
