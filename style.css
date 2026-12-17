@@ -1,0 +1,113 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-deep: #060812;
+  --bg-surface: #0d1224;
+  --accent-cyan: #22d3ee;
+  --accent-magenta: #ec4899;
+  --text-primary: #f8fafc;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(148, 163, 184, 0.22);
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  color: var(--text-primary);
+  background:
+    radial-gradient(circle at 18% 15%, rgba(34, 211, 238, 0.14), transparent 42%),
+    radial-gradient(circle at 82% 85%, rgba(236, 72, 153, 0.14), transparent 42%),
+    linear-gradient(160deg, var(--bg-deep) 0%, #090d1c 55%, #05070f 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+
+.app-container {
+  width: 100%;
+  max-width: 1040px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.9rem, 2vw, 1.5rem);
+}
+
+.game-header {
+  text-align: center;
+}
+
+.game-title {
+  font-size: clamp(1.75rem, 4.5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, var(--accent-cyan), #e2e8f0 50%, var(--accent-magenta));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 24px rgba(34, 211, 238, 0.18);
+}
+
+.game-subtitle {
+  margin-top: 0.35rem;
+  font-size: clamp(0.75rem, 1.6vw, 0.95rem);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.game-area {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.canvas-frame {
+  width: 100%;
+  max-width: 1000px;
+  padding: 2px;
+  border-radius: 14px;
+  background: linear-gradient(
+    135deg,
+    rgba(34, 211, 238, 0.45),
+    rgba(148, 163, 184, 0.15) 50%,
+    rgba(236, 72, 153, 0.45)
+  );
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.65),
+    0 0 36px rgba(34, 211, 238, 0.08);
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1000 / 600;
+  border-radius: 12px;
+  background-color: var(--bg-surface);
+}
+
+@media (max-width: 600px) {
+  .game-title {
+    letter-spacing: 0.12em;
+  }
+
+  .canvas-frame {
+    border-radius: 10px;
+  }
+
+  #gameCanvas {
+    border-radius: 8px;
+  }
+}
