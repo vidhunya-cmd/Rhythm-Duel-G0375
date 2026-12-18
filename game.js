@@ -256,13 +256,30 @@ function createInitialState() {
     sessionStartMs: 0,
     lastRenderedSecond: -1,
     lastRenderedScore: -1,
+    lastRenderedAccuracy: "__INIT__",
     score: 0,
     combo: 0,
+    maxCombo: 0,
+    perfectCount: 0,
+    goodCount: 0,
     hitsCount: 0,
     missesCount: 0,
+    offBeatCount: 0,
     challenge: null,
     opponentPulse: 0,
     playerPulse: 0,
+    hitFlash: {
+      active: false,
+      color: "#22d3ee",
+      progress: 0
+    },
+    missShake: 0,
+    lastInput: {
+      label: "",
+      deltaMs: null,
+      status: "",
+      untilMs: 0
+    },
     feedback: {
       text: "",
       detail: "",
@@ -270,6 +287,18 @@ function createInitialState() {
       untilMs: 0
     }
   };
+}
+
+function calculateAccuracyPercent(state) {
+  const totalAttempts = state.hitsCount + state.missesCount + state.offBeatCount;
+  if (totalAttempts === 0) {
+    return null;
+  }
+  return Math.round((state.hitsCount / totalAttempts) * 100);
+}
+
+function formatAccuracy(accuracyPercent) {
+  return accuracyPercent === null ? "--%" : `${accuracyPercent}%`;
 }
 
 function formatTimer(totalSeconds) {
@@ -286,6 +315,14 @@ function syncHudDisplays(state, dom, nowMs) {
   if (dom.scoreDisplay && state.score !== state.lastRenderedScore) {
     dom.scoreDisplay.textContent = formatScore(state.score);
     state.lastRenderedScore = state.score;
+  }
+
+  if (dom.accuracyDisplay) {
+    const accuracyText = formatAccuracy(calculateAccuracyPercent(state));
+    if (accuracyText !== state.lastRenderedAccuracy) {
+      dom.accuracyDisplay.textContent = accuracyText;
+      state.lastRenderedAccuracy = accuracyText;
+    }
   }
 
   if (dom.timerDisplay && state.isRunning) {
@@ -333,6 +370,7 @@ function resolveBeatTimeline(state, nowMs) {
         beat.judgment = "MISS";
         state.combo = 0;
         state.missesCount += 1;
+        state.missShake = 1;
         setFeedback(state, "MISS", `Beat ${beat.index} passed`, "#f43f5e", nowMs);
         SoundCue.play("miss");
       } else {
@@ -355,9 +393,18 @@ function updateTimingSystem(state, nowMs) {
 
   const allResolved = resolveBeatTimeline(state, nowMs);
 
-  // Smoothly decay visual pulse indicators once per frame
+  // Smoothly decay visual pulse, flash, and shake indicators once per frame
   state.opponentPulse = Math.max(0, state.opponentPulse - 0.045);
   state.playerPulse = Math.max(0, state.playerPulse - 0.055);
+  state.missShake = Math.max(0, state.missShake - 0.07);
+
+  if (state.hitFlash.active) {
+    state.hitFlash.progress += 0.065;
+    if (state.hitFlash.progress >= 1) {
+      state.hitFlash.active = false;
+      state.hitFlash.progress = 0;
+    }
+  }
 
   if (allResolved) {
     if (challenge.completedAtMs === null) {
@@ -369,9 +416,35 @@ function updateTimingSystem(state, nowMs) {
 }
 
 /**
+ * Maps keyboard or pointer events to a clear visual input label.
+ */
+function getPlayerInputLabel(event) {
+  if (!event || event.type === "pointerdown") {
+    return "TAP";
+  }
+  const keyMap = {
+    Space: "SPACE",
+    Enter: "ENTER",
+    ArrowUp: "▲ UP",
+    ArrowDown: "▼ DOWN",
+    ArrowLeft: "◀ LEFT",
+    ArrowRight: "▶ RIGHT"
+  };
+  return keyMap[event.code] || (event.key === " " ? "SPACE" : "KEY");
+}
+
+function triggerHitFlash(state, color) {
+  state.hitFlash = {
+    active: true,
+    color,
+    progress: 0
+  };
+}
+
+/**
  * Evaluates a player's beat response against the next pending beat.
  */
-function handlePlayerResponse(state, dom, nowMs) {
+function handlePlayerResponse(state, dom, nowMs, inputLabel = "SPACE") {
   if (!state.isRunning || !state.challenge) {
     return;
   }
@@ -385,7 +458,14 @@ function handlePlayerResponse(state, dom, nowMs) {
   const nextBeat = state.challenge.beats.find((beat) => beat.status === "pending");
 
   if (!nextBeat) {
+    state.lastInput = {
+      label: inputLabel,
+      deltaMs: null,
+      status: "idle",
+      untilMs: nowMs + 900
+    };
     setFeedback(state, "CHALLENGE CLEAR", "Next rhythm incoming...", "#a855f7", nowMs);
+    syncHudDisplays(state, dom, nowMs);
     return;
   }
 
@@ -399,11 +479,20 @@ function handlePlayerResponse(state, dom, nowMs) {
     nextBeat.deltaMs = Math.round(deltaMs);
     state.score += RHYTHM_CONFIG.points.perfect;
     state.combo += 1;
+    state.maxCombo = Math.max(state.maxCombo, state.combo);
+    state.perfectCount += 1;
     state.hitsCount += 1;
+    triggerHitFlash(state, "#22d3ee");
+    state.lastInput = {
+      label: inputLabel,
+      deltaMs: nextBeat.deltaMs,
+      status: "perfect",
+      untilMs: nowMs + 1400
+    };
     setFeedback(
       state,
       "PERFECT! +100",
-      formatTimingOffset(nextBeat.deltaMs),
+      `${inputLabel} • ${formatTimingOffset(nextBeat.deltaMs)}`,
       "#22d3ee",
       nowMs
     );
@@ -414,11 +503,20 @@ function handlePlayerResponse(state, dom, nowMs) {
     nextBeat.deltaMs = Math.round(deltaMs);
     state.score += RHYTHM_CONFIG.points.good;
     state.combo += 1;
+    state.maxCombo = Math.max(state.maxCombo, state.combo);
+    state.goodCount += 1;
     state.hitsCount += 1;
+    triggerHitFlash(state, "#34d399");
+    state.lastInput = {
+      label: inputLabel,
+      deltaMs: nextBeat.deltaMs,
+      status: "good",
+      untilMs: nowMs + 1400
+    };
     setFeedback(
       state,
       "GOOD! +50",
-      formatTimingOffset(nextBeat.deltaMs),
+      `${inputLabel} • ${formatTimingOffset(nextBeat.deltaMs)}`,
       "#34d399",
       nowMs
     );
@@ -429,10 +527,28 @@ function handlePlayerResponse(state, dom, nowMs) {
     nextBeat.deltaMs = Math.round(deltaMs);
     state.combo = 0;
     state.missesCount += 1;
-    setFeedback(state, "TOO EARLY", "Wait for the target ring", "#fbbf24", nowMs);
+    state.missShake = 1;
+    state.lastInput = {
+      label: inputLabel,
+      deltaMs: nextBeat.deltaMs,
+      status: "miss",
+      untilMs: nowMs + 1400
+    };
+    setFeedback(state, "TOO EARLY", `${inputLabel} • Wait for the target ring`, "#fbbf24", nowMs);
     SoundCue.play("miss");
   } else {
-    setFeedback(state, "WAIT FOR BEAT", "Watch the approaching orb", "#94a3b8", nowMs);
+    // Pressed well outside any beat window: record an off-beat mistake without skipping the future beat
+    state.combo = 0;
+    state.offBeatCount += 1;
+    state.missShake = 1;
+    state.lastInput = {
+      label: inputLabel,
+      deltaMs: null,
+      status: "miss",
+      untilMs: nowMs + 1400
+    };
+    setFeedback(state, "OFF-BEAT", `${inputLabel} • No beat in hit zone`, "#f43f5e", nowMs);
+    SoundCue.play("miss");
   }
 
   syncHudDisplays(state, dom, nowMs);
@@ -471,14 +587,19 @@ function renderChallengeHeader(ctx, width, state) {
   ctx.fillText(`${challenge.patternName}  •  ${challenge.bpm} BPM  •  ${challenge.beats.length} Beats`, 62, 70);
 
   // Combo & accuracy summary on the right of the header
+  const accuracyText = formatAccuracy(calculateAccuracyPercent(state));
   ctx.textAlign = "right";
   ctx.fillStyle = "#f8fafc";
   ctx.font = '700 16px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(`COMBO: ${state.combo}x`, width - 62, 48);
+  ctx.fillText(`COMBO: ${state.combo}x   •   ACCURACY: ${accuracyText}`, width - 62, 48);
 
   ctx.fillStyle = "#94a3b8";
   ctx.font = '600 13px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(`HITS: ${state.hitsCount}   MISSES: ${state.missesCount}`, width - 62, 70);
+  ctx.fillText(
+    `PERFECT: ${state.perfectCount}   GOOD: ${state.goodCount}   MISS: ${state.missesCount + state.offBeatCount}`,
+    width - 62,
+    70
+  );
 }
 
 function renderSequenceStrip(ctx, width, challenge, challengeElapsedMs) {
@@ -582,14 +703,32 @@ function renderRhythmTrack(ctx, width, state, nowMs) {
   ctx.fillText("PATTERN", emitX, laneY + 9);
   ctx.restore();
 
-  // Player Target Hit Zone (Left side)
+  // Player Target Hit Zone (Left side) with success shockwave & miss shake feedback
+  const shakeX = state.missShake > 0 ? Math.sin(nowMs * 0.09) * 7 * state.missShake : 0;
+  const effectiveHitX = hitX + shakeX;
   const hitRadius = 42 + state.playerPulse * 8;
+
   ctx.save();
-  ctx.fillStyle = `rgba(34, 211, 238, ${0.15 + state.playerPulse * 0.28})`;
-  ctx.strokeStyle = "#22d3ee";
+  if (state.hitFlash.active) {
+    const flashAlpha = Math.max(0, 1 - state.hitFlash.progress);
+    const flashRadius = 44 + state.hitFlash.progress * 52;
+    ctx.strokeStyle = state.hitFlash.color;
+    ctx.globalAlpha = flashAlpha * 0.85;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(effectiveHitX, laneY, flashRadius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  const isMissActive = state.missShake > 0.2;
+  ctx.fillStyle = isMissActive
+    ? `rgba(244, 63, 94, ${0.18 + state.missShake * 0.22})`
+    : `rgba(34, 211, 238, ${0.15 + state.playerPulse * 0.28})`;
+  ctx.strokeStyle = isMissActive ? "#f43f5e" : "#22d3ee";
   ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.arc(hitX, laneY, hitRadius, 0, Math.PI * 2);
+  ctx.arc(effectiveHitX, laneY, hitRadius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
@@ -597,15 +736,21 @@ function renderRhythmTrack(ctx, width, state, nowMs) {
   ctx.strokeStyle = "rgba(248, 250, 252, 0.7)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(hitX, laneY, 22, 0, Math.PI * 2);
+  ctx.arc(effectiveHitX, laneY, 22, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#ecfeff";
   ctx.font = '800 11px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText("HIT", hitX, laneY - 7);
-  ctx.fillText("ZONE", hitX, laneY + 7);
+  ctx.fillText("HIT", effectiveHitX, laneY - 7);
+  ctx.fillText("ZONE", effectiveHitX, laneY + 7);
+
+  if (nowMs < state.lastInput.untilMs && state.lastInput.label) {
+    ctx.fillStyle = state.lastInput.status === "miss" ? "#fda4af" : "#67e8f9";
+    ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(state.lastInput.label, effectiveHitX, laneY + 66);
+  }
   ctx.restore();
 
   // Upcoming Beat Orbs traveling from Opponent (right) to Player Hit Zone (left)
@@ -702,13 +847,74 @@ function renderRhythmTrack(ctx, width, state, nowMs) {
     ctx.font = '600 15px "Segoe UI", system-ui, sans-serif';
     ctx.fillText("Match each incoming beat when it enters the cyan Hit Zone", width / 2, laneY + 104);
   }
+  renderTimingMeter(ctx, width, laneY + 154, state, nowMs);
+}
+
+/**
+ * Draws a beginner-friendly timing gauge showing early/on-beat/late accuracy.
+ */
+function renderTimingMeter(ctx, width, centerY, state, nowMs) {
+  const barWidth = 320;
+  const barHeight = 8;
+  const startX = (width - barWidth) / 2;
+  const maxRangeMs = RHYTHM_CONFIG.timingWindows.earlyLimitMs;
+
+  // Base track
+  ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+  ctx.lineWidth = 1;
+  drawRoundedRectPath(ctx, startX, centerY - barHeight / 2, barWidth, barHeight, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // GOOD window band
+  const goodRatio = RHYTHM_CONFIG.timingWindows.goodMs / maxRangeMs;
+  const goodWidth = barWidth * goodRatio;
+  ctx.fillStyle = "rgba(52, 211, 153, 0.35)";
+  ctx.fillRect(width / 2 - goodWidth / 2, centerY - barHeight / 2, goodWidth, barHeight);
+
+  // PERFECT sweet-spot band
+  const perfectRatio = RHYTHM_CONFIG.timingWindows.perfectMs / maxRangeMs;
+  const perfectWidth = barWidth * perfectRatio;
+  ctx.fillStyle = "rgba(34, 211, 238, 0.7)";
+  ctx.fillRect(width / 2 - perfectWidth / 2, centerY - barHeight / 2, perfectWidth, barHeight);
+
+  // Center beat line
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(width / 2, centerY - 8);
+  ctx.lineTo(width / 2, centerY + 8);
+  ctx.stroke();
+
+  // Labels
+  ctx.textBaseline = "middle";
+  ctx.font = '700 10px "Segoe UI", system-ui, sans-serif';
+  ctx.fillStyle = "#94a3b8";
+  ctx.textAlign = "right";
+  ctx.fillText("EARLY", startX - 10, centerY);
+  ctx.textAlign = "left";
+  ctx.fillText("LATE", startX + barWidth + 10, centerY);
+
+  // Last timing marker
+  if (nowMs < state.lastInput.untilMs && state.lastInput.deltaMs !== null) {
+    const clamped = Math.max(-maxRangeMs, Math.min(maxRangeMs, state.lastInput.deltaMs));
+    const markerX = width / 2 + (clamped / maxRangeMs) * (barWidth / 2);
+    ctx.fillStyle = state.lastInput.status === "miss" ? "#fbbf24" : "#22d3ee";
+    ctx.beginPath();
+    ctx.arc(markerX, centerY, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
 }
 
 function renderControlFooter(ctx, width, height) {
   ctx.fillStyle = "rgba(6, 10, 24, 0.82)";
   ctx.strokeStyle = "rgba(34, 211, 238, 0.25)";
   ctx.lineWidth = 1;
-  drawRoundedRectPath(ctx, 130, height - 82, width - 260, 48, 10);
+  drawRoundedRectPath(ctx, 110, height - 82, width - 220, 48, 10);
   ctx.fill();
   ctx.stroke();
 
@@ -716,7 +922,7 @@ function renderControlFooter(ctx, width, height) {
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#e2e8f0";
   ctx.font = '700 14px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText("CONTROLS: Press [SPACE] or [ENTER] — or Click / Tap anywhere on the Arena", width / 2, height - 58);
+  ctx.fillText("CONTROLS: Press [SPACE] or [ARROW KEYS] (▲ ▼ ◀ ▶) — or Click / Tap Arena", width / 2, height - 58);
 }
 
 function renderBattleArena(canvas, ctx, state, nowMs) {
@@ -751,6 +957,7 @@ function initGame() {
     startBtn: document.getElementById("startBtn"),
     restartBtn: document.getElementById("restartBtn"),
     scoreDisplay: document.getElementById("scoreDisplay"),
+    accuracyDisplay: document.getElementById("accuracyDisplay"),
     timerDisplay: document.getElementById("timerDisplay")
   };
 
@@ -788,6 +995,10 @@ function initGame() {
       dom.scoreDisplay.textContent = formatScore(0);
       state.lastRenderedScore = 0;
     }
+    if (dom.accuracyDisplay) {
+      dom.accuracyDisplay.textContent = "--%";
+      state.lastRenderedAccuracy = "--%";
+    }
     if (dom.timerDisplay) {
       dom.timerDisplay.textContent = formatTimer(0);
       state.lastRenderedSecond = 0;
@@ -817,19 +1028,28 @@ function initGame() {
       return;
     }
     event.preventDefault();
-    handlePlayerResponse(state, dom, performance.now());
+    handlePlayerResponse(state, dom, performance.now(), getPlayerInputLabel(event));
   });
+
+  const supportedKeys = new Set([
+    "Space",
+    "Enter",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight"
+  ]);
 
   window.addEventListener("keydown", (event) => {
     if (!state.isRunning) {
       return;
     }
-    if (event.code === "Space" || event.key === " " || event.code === "Enter") {
+    if (supportedKeys.has(event.code) || event.key === " ") {
       event.preventDefault();
       if (event.repeat) {
         return;
       }
-      handlePlayerResponse(state, dom, performance.now());
+      handlePlayerResponse(state, dom, performance.now(), getPlayerInputLabel(event));
     }
   });
 }
